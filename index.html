@@ -1,162 +1,191 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Jean Manga</title>
-  <style>
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      background-color: #111;
-      color: #fff;
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-    }
-    header {
-      display: flex;
-      align-items: center;
-      padding: 10px;
-      background: #222;
-      gap: 10px;
-      position: sticky;
-      top: 0;
-      z-index: 10;
-    }
-    main {
-      flex: 1;
-      overflow-y: auto;
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-    #reader img {
-      max-width: 100%;
-      margin-bottom: 10px;
-      border-radius: 8px;
-    }
-    aside {
-      background: #1a1a1a;
-      padding: 10px;
-      overflow-y: auto;
-      max-height: 200px;
-    }
-    ul {
-      list-style: none;
-      padding: 0;
-      margin: 0;
-    }
-    li {
-      cursor: pointer;
-      padding: 5px;
-      border-bottom: 1px solid #333;
-    }
-    li:hover {
-      background: #333;
-    }
-    button {
-      padding: 5px 10px;
-      cursor: pointer;
-    }
-    @media (min-width: 600px) {
-      body {
-        flex-direction: row;
-      }
-      aside {
-        max-height: none;
-        width: 200px;
-        flex-shrink: 0;
-      }
-      main {
-        margin-left: 200px;
-        padding: 20px;
-      }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jean Manga</title>
+
+<style>
+body{
+  margin:0;
+  font-family:Arial, sans-serif;
+  background:#000;
+  color:white;
+  overflow-x:hidden;
+}
+
+header{
+  position:fixed;
+  top:0;
+  left:0;
+  right:0;
+  background:#111;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:10px;
+  z-index:1000;
+}
+
+button{
+  background:#222;
+  color:white;
+  border:none;
+  padding:8px 12px;
+  border-radius:5px;
+  cursor:pointer;
+}
+
+#reader{
+  margin-top:60px;
+  padding:5px;
+}
+
+#reader img{
+  width:100%;
+  margin-bottom:8px;
+  border-radius:6px;
+}
+
+#menu{
+  position:fixed;
+  top:0;
+  left:-250px;
+  width:250px;
+  height:100%;
+  background:#111;
+  transition:0.3s;
+  padding-top:60px;
+  overflow-y:auto;
+  z-index:999;
+}
+
+#menu.active{
+  left:0;
+}
+
+#menu ul{
+  list-style:none;
+  padding:0;
+}
+
+#menu li{
+  padding:10px;
+  border-bottom:1px solid #333;
+  cursor:pointer;
+}
+
+#menu li:hover{
+  background:#222;
+}
+
+.overlay{
+  position:fixed;
+  top:0;
+  left:0;
+  width:100%;
+  height:100%;
+  background:rgba(0,0,0,0.6);
+  display:none;
+  z-index:998;
+}
+
+.overlay.active{
+  display:block;
+}
+</style>
 </head>
+
 <body>
-  <header>
-    <h1>Jean Manga</h1>
-    <input type="file" id="fileInput" multiple accept="image/*">
-    <button id="clearChapters">Supprimer tous les chapitres</button>
-  </header>
 
-  <aside>
-    <h2>Chapitres</h2>
-    <ul id="chaptersList"></ul>
-  </aside>
+<header>
+  <button onclick="toggleMenu()">☰</button>
+  <h3>Jean Manga</h3>
+  <input type="file" id="fileInput" multiple accept="image/*">
+</header>
 
-  <main id="reader"></main>
+<div id="menu">
+  <ul id="chaptersList"></ul>
+  <button onclick="clearChapters()" style="margin:10px;">Supprimer tout</button>
+</div>
 
-  <script>
-    const fileInput = document.getElementById("fileInput");
-    const readerDiv = document.getElementById("reader");
-    const chaptersList = document.getElementById("chaptersList");
-    const clearChapters = document.getElementById("clearChapters");
+<div class="overlay" id="overlay" onclick="toggleMenu()"></div>
 
-    let chapters = JSON.parse(localStorage.getItem("chapters") || "{}");
+<div id="reader"></div>
 
-    function saveChapters() {
-      localStorage.setItem("chapters", JSON.stringify(chapters));
+<script>
+let chapters = JSON.parse(localStorage.getItem("chapters") || "{}");
+const chaptersList = document.getElementById("chaptersList");
+const reader = document.getElementById("reader");
+
+function save(){
+  localStorage.setItem("chapters", JSON.stringify(chapters));
+}
+
+function loadChapters(){
+  chaptersList.innerHTML="";
+  for(let name in chapters){
+    let li=document.createElement("li");
+    li.textContent=name;
+    li.onclick=()=>{
+      displayChapter(name);
+      toggleMenu();
     }
+    chaptersList.appendChild(li);
+  }
+}
 
-    function loadChaptersList() {
-      chaptersList.innerHTML = "";
-      for (let name in chapters) {
-        const li = document.createElement("li");
-        li.textContent = name;
-        li.onclick = () => displayChapter(name);
-        chaptersList.appendChild(li);
+function displayChapter(name){
+  reader.innerHTML="";
+  chapters[name].forEach(src=>{
+    let img=document.createElement("img");
+    img.src=src;
+    reader.appendChild(img);
+  });
+}
+
+document.getElementById("fileInput").addEventListener("change",function(e){
+  let files=[...e.target.files];
+  if(!files.length)return;
+
+  let name=prompt("Nom du chapitre :","Chapitre "+(Object.keys(chapters).length+1));
+  let images=[];
+  let loaded=0;
+
+  files.sort((a,b)=>a.name.localeCompare(b.name));
+
+  files.forEach(file=>{
+    let readerFile=new FileReader();
+    readerFile.onload=function(ev){
+      images.push(ev.target.result);
+      loaded++;
+      if(loaded===files.length){
+        chapters[name]=images;
+        save();
+        loadChapters();
+        displayChapter(name);
       }
     }
+    readerFile.readAsDataURL(file);
+  });
+});
 
-    function displayChapter(name) {
-      readerDiv.innerHTML = "";
-      chapters[name].forEach(src => {
-        const img = document.createElement("img");
-        img.src = src;
-        readerDiv.appendChild(img);
-      });
-    }
+function clearChapters(){
+  if(confirm("Supprimer tous les chapitres ?")){
+    chapters={};
+    save();
+    loadChapters();
+    reader.innerHTML="";
+  }
+}
 
-    fileInput.addEventListener("change", e => {
-      const files = Array.from(e.target.files);
-      if (!files.length) return;
+function toggleMenu(){
+  document.getElementById("menu").classList.toggle("active");
+  document.getElementById("overlay").classList.toggle("active");
+}
 
-      const chapterName = prompt("Nom du chapitre :", "Chapitre 1");
-      const images = [];
-      let loaded = 0;
+loadChapters();
+</script>
 
-      files.sort((a,b) => a.name.localeCompare(b.name));
-
-      files.forEach(file => {
-        const reader = new FileReader();
-        reader.onload = ev => {
-          images.push(ev.target.result);
-          loaded++;
-          if (loaded === files.length) {
-            chapters[chapterName] = images;
-            saveChapters();
-            loadChaptersList();
-            displayChapter(chapterName);
-          }
-        };
-        reader.readAsDataURL(file);
-      });
-    });
-
-    clearChapters.addEventListener("click", () => {
-      if(confirm("Supprimer tous les chapitres ?")) {
-        chapters = {};
-        saveChapters();
-        chaptersList.innerHTML = "";
-        readerDiv.innerHTML = "";
-      }
-    });
-
-    loadChaptersList();
-  </script>
 </body>
-</html>
+  </html>
